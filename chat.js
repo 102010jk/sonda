@@ -17,9 +17,9 @@ async function findBackend() {
   } catch { return false; }
 }
 
-function sleeping(text) {
-  document.querySelector('.app').innerHTML = `<div class="start"><div><h1>😴</h1><p>${text}</p><button id="retry">Zkusit znovu</button></div></div>`;
-  document.getElementById('retry').onclick = () => location.reload();
+function sleeping(text, retry = true, icon = '😴') {
+  document.querySelector('.app').innerHTML = `<div class="start"><div><h1>${icon}</h1><p>${text}</p>${retry ? '<button id="retry">Zkusit znovu</button>' : ''}</div></div>`;
+  if (retry) document.getElementById('retry').onclick = () => location.reload();
 }
 const $ = (id) => document.getElementById(id);
 const log = $('log'), input = $('input'), sendBtn = $('sendBtn');
@@ -216,11 +216,11 @@ async function resync() {
 }
 
 async function boot() {
-  if (!token) { sleeping('Tenhle odkaz je neúplný.'); return; }
+  if (!token) { sleeping('Tenhle odkaz je neúplný – zkopíruj ho celý i s částí za #.', false, '🔗'); return; }
   if (!(await findBackend())) { sleeping('Teď tu nikdo není. Zkus to později.'); return; }
   let r;
   try { r = await fetch(api('state')); } catch { sleeping('Teď tu nikdo není. Zkus to později.'); return; }
-  if (!r.ok) { sleeping(r.status === 404 ? 'Tenhle odkaz neplatí.' : 'Něco se pokazilo, zkus to za chvíli.'); return; }
+  if (!r.ok) { (r.status === 404 ? sleeping('Tenhle odkaz neplatí. Řekni si o nový.', false, '🔗') : sleeping('Něco se pokazilo, zkus to za chvíli.')); return; }
   const st = await r.json();
   $('persona').textContent = st.persona; $('av').textContent = st.persona.trim()[0]?.toUpperCase() || '?';
   document.title = st.persona;
