@@ -177,11 +177,30 @@ async function send() {
 }
 sendBtn.addEventListener('click', send);
 
+// Živé zprávy přes SSE; když proxy SSE zadrží (nepřijde hello do 5 s), přepnout na dotazování.
+let polling = false;
+function startPolling() {
+  if (polling) return;
+  polling = true;
+  const tick = async () => {
+    try {
+      const st = await (await fetch(api('state'), { cache: 'no-store' })).json();
+      for (const m of st.messages) addMessage(m, m.role === 'bot');
+      botTyping = st.botTyping; syncTyping();
+    } catch { await findBackend(); }
+    setTimeout(tick, document.hidden ? 6000 : 2000);
+  };
+  tick();
+}
+
 function connect() {
+  if (polling) return;
   const es = new EventSource(api('events'));
+  let gotHello = false;
+  setTimeout(() => { if (!gotHello) { es.close(); startPolling(); } }, 5000);
   es.onmessage = (e) => {
     const ev = JSON.parse(e.data);
-    if (ev.kind === 'hello') { botTyping = ev.botTyping; syncTyping(); }
+    if (ev.kind === 'hello') { gotHello = true; botTyping = ev.botTyping; syncTyping(); }
     else if (ev.kind === 'typing') { botTyping = ev.on; syncTyping(); }
     else if (ev.kind === 'msg') addMessage(ev.msg, ev.msg.role === 'bot');
     else if (ev.kind === 'error') sys(ev.text);
